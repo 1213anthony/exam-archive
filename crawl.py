@@ -1325,9 +1325,17 @@ def fill_missing_exam_fields(records):
 # 같은 시험의 멀쩡한 문제지는 따로 있으니(물리학1 2012년 1학기 중간) 화면에서는 뺀다.
 BROKEN_MD5 = {"99f5caf0747746a4d0f8bd979d9d305e"}
 
+# 사이트에서 아예 빼는 파일 (내용 기준이라 다른 폴더에 다시 올라와도 걸린다)
+EXCLUDED_MD5 = {
+    # "2026학년도 1학기 기말고사 모범답안 및 해설 (2).pdf" - 118쪽짜리 전 과목 해설
+    # 합본(국어1, 미적분학1, …)이 고급물리학I 폴더에 들어가 있었다. 가장 큰 파일이라
+    # 고급물리학1 2026-1 기말 해설 자리를 차지해서 국어 해설이 떴다.
+    "cf47f5c9452f2bd3fcf10c98bf54efeb",
+}
+
 
 def is_broken(record):
-    return record.get("md5") in BROKEN_MD5
+    return record.get("md5") in BROKEN_MD5 or record.get("md5") in EXCLUDED_MD5
 
 
 def slim_for_web(records):
@@ -1615,18 +1623,37 @@ def get_service():
     return build("drive", "v3", credentials=creds)
 
 
+
+def _exec(request, tries=6):
+    """드라이브 요청 실행. 응답이 중간에 끊기는(IncompleteRead 등) 경우가 있어서
+    잠깐 쉬었다가 다시 보낸다. 권한·없는 파일 같은 4xx는 다시 보내도 같으니 바로 올린다."""
+    import time
+    from googleapiclient.errors import HttpError
+    for i in range(tries):
+        try:
+            return request.execute(num_retries=3)
+        except HttpError as e:
+            if e.resp.status < 500 and e.resp.status != 429:
+                raise
+            if i == tries - 1:
+                raise
+        except Exception:
+            if i == tries - 1:
+                raise
+        time.sleep(2 ** i)
+
 def list_children(service, folder_id):
     files = []
     page_token = None
     while True:
-        resp = service.files().list(
+        resp = _exec(service.files().list(
             q=f"'{folder_id}' in parents and trashed = false",
             # md5Checksum은 드라이브가 이미 갖고 있는 값이라 파일을 받지 않아도
             # 그냥 얻을 수 있다. 이름만 다르고 내용은 같은 중복을 합치는 데 쓴다.
             fields="nextPageToken, files(id, name, mimeType, modifiedTime, size, md5Checksum)",
             pageSize=1000,
             pageToken=page_token,
-        ).execute()
+        ))
         files.extend(resp.get("files", []))
         page_token = resp.get("nextPageToken")
         if not page_token:
@@ -1717,7 +1744,7 @@ def find_root_and_path(service, parent_id, root_by_id, cache):
             return root_by_id[current], list(reversed(names))
         if current not in cache:
             try:
-                meta = service.files().get(fileId=current, fields="id, name, parents").execute()
+                meta = _exec(service.files().get(fileId=current, fields="id, name, parents"))
             except Exception:
                 return None
             cache[current] = meta
@@ -1738,12 +1765,12 @@ def crawl_incremental(service, since_iso):
     hits = []
     page_token = None
     while True:
-        resp = service.files().list(
+        resp = _exec(service.files().list(
             q=query,
             fields="nextPageToken, files(id, name, parents, modifiedTime, size, md5Checksum)",
             pageSize=1000,
             pageToken=page_token,
-        ).execute()
+        ))
         hits.extend(resp.get("files", []))
         page_token = resp.get("nextPageToken")
         if not page_token:
@@ -1790,10 +1817,10 @@ def detect_changes(service, since_iso, settle_minutes=SETTLE_MINUTES):
     hits = []
     page_token = None
     while True:
-        resp = service.files().list(
+        resp = _exec(service.files().list(
             q=query, fields="nextPageToken, files(id, name, parents, modifiedTime, createdTime)",
             pageSize=1000, pageToken=page_token,
-        ).execute()
+        ))
         hits.extend(resp.get("files", []))
         page_token = resp.get("nextPageToken")
         if not page_token:
