@@ -42,7 +42,7 @@ moved_container = crawl.split_container_subjects(records)
 unified = crawl.unify_by_content(records)
 filled = crawl.fill_missing_exam_fields(records)
 
-stamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
+stamp = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).strftime("%Y-%m-%d %H:%M")  # 한국시간 (Actions 러너는 UTC)
 
 with open("data.json", "w", encoding="utf-8") as f:
     json.dump(records, f, ensure_ascii=False, indent=2)

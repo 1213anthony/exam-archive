@@ -1916,7 +1916,7 @@ def main():
     with open("data.js", "w", encoding="utf-8") as f:
         # 브라우저가 data.js를 캐시해서 옛날 데이터를 보고 있는 건지 화면에서
         # 바로 구분할 수 있도록 생성 시각도 같이 넣는다
-        stamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
+        stamp = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).strftime("%Y-%m-%d %H:%M")  # 한국시간 (Actions 러너는 UTC)
         f.write(f'var EXAM_DATA_VERSION = "{stamp}";\n')
         f.write("var EXAM_DATA = ")
         json.dump(slim_for_web(records), f, ensure_ascii=False, separators=(",", ":"))
