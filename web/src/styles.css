@@ -148,6 +148,7 @@ details.subj[open] > summary::before { content: "▾"; }
 
 /* ---- 중간/기말 필터 ---- */
 .examtype-filter { display: flex; gap: 6px; margin: 2px 0 10px; }
+.examtype-filter .selall { margin-left: auto; }
 .examtype-filter .btn.sm .n { opacity: .7; margin-left: 5px; font-size: 11px; }
 
 /* ---- 시험 한 줄 ---- */

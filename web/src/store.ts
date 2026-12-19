@@ -71,6 +71,7 @@ interface State {
   unhideAll(): void;
   setCatClosed(c: string, closed: boolean): void;
   toggleSelect(r: Rec, on: boolean): void;
+  selectMany(recs: Rec[], on: boolean): void;
   clearSelection(): void;
   setAdmin(a: State['admin']): void;
 }
@@ -136,6 +137,12 @@ export const useStore = create<State>((set, get) => ({
   toggleSelect: (r, on) => {
     const selected = { ...get().selected };
     if (on) selected[r.id] = r; else delete selected[r.id];
+    set({ selected });
+  },
+  // 과목 단위 전체 선택/해제 (ExamList의 "전체 선택" 버튼)
+  selectMany: (recs, on) => {
+    const selected = { ...get().selected };
+    for (const r of recs) { if (on) selected[r.id] = r; else delete selected[r.id]; }
     set({ selected });
   },
   clearSelection: () => set({ selected: {} }),
